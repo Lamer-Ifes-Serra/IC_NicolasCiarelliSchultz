@@ -62,12 +62,13 @@ def check_sensor_errors(files):
         print(f"Total '////' failure flags detected: {errors_found}")
     print("----------------------------------------------------\n")
 
-def audit_generated_spreadsheet(excel_path, expected_columns):
+def audit_generated_spreadsheet(excel_path, expected_columns, tolerance_seconds=10):
     """
     Reads the generated spreadsheet and validates:
-    1. If column names match expected list.
-    2. If any columns are completely empty.
-    3. If timestamps in 'UTC-3' have a 15-minute interval (with ±5s tolerance).
+    1. Column structure and 100% empty columns.
+    2. Time gaps considering a +/- 10 seconds tolerance window around each 15-minute expected point.
+    3. Daily edge protection (starts at 00:00:00 on day 1 and ends at 23:45:00 on the last day).
+    4. Duration formatting in clean minutes, hours, and days.
     """
     print("\n--- 3. AUDITING GENERATED EXCEL SPREADSHEET ---")
     if not os.path.exists(excel_path):
@@ -76,7 +77,7 @@ def audit_generated_spreadsheet(excel_path, expected_columns):
 
     df = pd.read_excel(excel_path, sheet_name="Meteorological Data")
 
-    # A. Check Column Names
+    # A. Column Validation
     current_columns = list(df.columns)
     if current_columns == expected_columns:
         print("✅ Column structure and names: CORRECT.")
@@ -86,7 +87,7 @@ def audit_generated_spreadsheet(excel_path, expected_columns):
         if missing_columns:
             print(f"   -> Missing columns: {missing_columns}")
 
-    # B. Check for Entirely Empty Columns
+    # B. Check for 100% Empty Columns
     empty_columns = [col for col in df.columns if df[col].isnull().all()]
     if empty_columns:
         print(f"⚠️ COMPLETELY EMPTY COLUMNS FOUND ({len(empty_columns)}):")
@@ -95,36 +96,101 @@ def audit_generated_spreadsheet(excel_path, expected_columns):
     else:
         print("✅ No column is 100% empty.")
 
-    # C. Check Time Intervals (15 minutes ± 5 seconds)
+    # C. Gap Analysis with +/- 10s Tolerance Window
     if "UTC-3" in df.columns:
-        df['dt_utc3'] = pd.to_datetime(df['UTC-3'], format='%d/%m/%Y %H:%M:%S', errors='coerce')
-        df_valid = df.dropna(subset=['dt_utc3']).sort_values('dt_utc3')
+        dt_raw = pd.to_datetime(df['UTC-3'], format='%d/%m/%Y %H:%M:%S', errors='coerce').dropna().sort_values()
 
-        if len(df_valid) > 1:
-            differences_seconds = df_valid['dt_utc3'].diff().dt.total_seconds()
-            
-            # Acceptance window: 15 minutes (900s) ± 5 seconds -> [895s, 905s]
-            min_allowed = (15 * 60) - 5  # 895 seconds
-            max_allowed = (15 * 60) + 5  # 905 seconds
-            
-            anomalies = df_valid[(differences_seconds < min_allowed) | (differences_seconds > max_allowed)]
-            anomalies = anomalies.iloc[1:] if len(anomalies) > 0 and pd.isna(differences_seconds.iloc[0]) else anomalies
+        if len(dt_raw) == 0:
+            print("❌ No valid date records found to audit time intervals.")
+            print("-----------------------------------------------------\n")
+            return
 
-            if len(anomalies) == 0:
-                print("✅ Time interval: All records are spaced by 15 minutes (within ±5s tolerance).")
-            else:
-                print(f"⚠️ TIME ANOMALIES FOUND ({len(anomalies)} occurrences outside tolerance):")
-                for idx, row in anomalies.head(10).iterrows():
-                    total_sec = differences_seconds[idx]
-                    minutes = int(total_sec // 60)
-                    seconds = int(total_sec % 60)
-                    print(f"   -> Excel Row {idx + 2}: Timestamp {row['UTC-3']} (Diff: {minutes}m {seconds}s from previous record)")
-                if len(anomalies) > 10:
-                    print(f"   ... and {len(anomalies) - 10} more timestamp misalignments.")
+        min_date = dt_raw.min()
+        max_date = dt_raw.max()
+
+        # Start of sequence: 00:00:00 on the 1st day of the month
+        start_expected = min_date.floor('D').replace(day=1)
+        
+        # End of sequence: Last day of the month at 23:45:00
+        last_day_of_month = min_date.to_period('M').end_time.date()
+        end_expected = pd.to_datetime(last_day_of_month) + pd.Timedelta(hours=23, minutes=45)
+
+        # Generate expected 15-minute sequence
+        expected_range = pd.date_range(start=start_expected, end=end_expected, freq='15min')
+        total_expected = len(expected_range)
+
+        # Convert actual records to DatetimeIndex for fast range matching
+        real_dt_index = pd.DatetimeIndex(dt_raw)
+
+        missing_timestamps = []
+        tolerance = pd.Timedelta(seconds=tolerance_seconds)
+
+        # Check each expected timestamp against real timestamps within tolerance window
+        for expected_time in expected_range:
+            window_start = expected_time - tolerance
+            window_end = expected_time + tolerance
+            
+            # Find readings in window [expected_time - 10s, expected_time + 10s]
+            matches = real_dt_index.slice_indexer(window_start, window_end)
+            if matches.start == matches.stop:
+                missing_timestamps.append(expected_time)
+
+        total_missing = len(missing_timestamps)
+
+        print(f"\n📊 SUMMARY OF EXAMINED PERIOD:")
+        print(f"   - Series start: {start_expected.strftime('%d/%m/%Y %H:%M:%S')}")
+        print(f"   - Series end:   {end_expected.strftime('%d/%m/%Y %H:%M:%S')}")
+        print(f"   - Total expected readings (15 min): {total_expected}")
+        print(f"   - Total valid readings found (within +/- {tolerance_seconds}s): {total_expected - total_missing}")
+        print(f"   - Total MISSING readings:           {total_missing} ({(total_missing/total_expected)*100:.1f}%)")
+
+        if total_missing > 0:
+            print(f"\n⚠️ GAP DETAILS AND MISSING DATA WINDOWS (Tolerance: +/- {tolerance_seconds}s):")
+            
+            missing_series = pd.Series(missing_timestamps)
+            gap_groups = (missing_series.diff() != pd.Timedelta(minutes=15)).cumsum()
+            
+            for _, group in missing_series.groupby(gap_groups):
+                first_missing = group.iloc[0]
+                last_missing = group.iloc[-1]
+                record_count = len(group)
+                
+                is_start_edge = (first_missing == start_expected)
+                is_end_edge = (last_missing == end_expected)
+                
+                gap_start_valid = start_expected if is_start_edge else (first_missing - pd.Timedelta(minutes=15))
+                gap_end_valid = end_expected if is_end_edge else (last_missing + pd.Timedelta(minutes=15))
+                
+                if is_start_edge or is_end_edge:
+                    total_gap_minutes = record_count * 15
+                else:
+                    total_gap_minutes = (record_count + 1) * 15
+
+                # 💡 Formatação limpa em Dias, Horas e Minutos
+                days = total_gap_minutes // (24 * 60)
+                remaining_mins = total_gap_minutes % (24 * 60)
+                hours = remaining_mins // 60
+                mins = remaining_mins % 60
+
+                time_parts = []
+                if days > 0:
+                    time_parts.append(f"{days} day{'s' if days > 1 else ''}")
+                if hours > 0:
+                    time_parts.append(f"{hours} hour{'s' if hours > 1 else ''}")
+                if mins > 0 or not time_parts:
+                    time_parts.append(f"{mins} min")
+
+                if len(time_parts) > 1:
+                    time_str = f"{', '.join(time_parts[:-1])} and {time_parts[-1]}"
+                else:
+                    time_str = time_parts[0]
+
+                print(f"   -> 🔴 GAP: From {gap_start_valid.strftime('%d/%m/%Y %H:%M')} to {gap_end_valid.strftime('%d/%m/%Y %H:%M')} | Duration: {time_str} | Missing records: {record_count}")
         else:
-            print("⚠️ Insufficient records to validate time intervals in 'UTC-3' column.")
+            print(f"✅ Perfect coverage! No 15-minute gaps found (all readings within +/- {tolerance_seconds}s of nominal time).")
+
     else:
-        print("❌ 'UTC-3' column not found for time auditing.")
+        print("❌ Column 'UTC-3' not found for time auditing.")
 
     print("-----------------------------------------------------\n")
 
@@ -155,8 +221,7 @@ def process_weather_files():
         "Inst Net Solar Rad", "Avg Net Solar Rad", "Max Net Solar Rad.", "Min Net Solar Rad.",
         "Inst LPNET14 NTC Temp", "Avg LPNET14 NTC Temp", "Max. LPNET14 NTC Temp", "Min LPNET14 NTC Temp",
         "Avg Wind Dir", "Max Wind Dir", "Min Wind Dir",
-        "Avg Wind Spd", "Max Wind Spd", "Min Wind Spd",
-        "Inst Soil Temp", "Avg Soil Temp", "Max Soil Temp", "Min Soil Temp",
+        "Avg Wind Spd", "Max Wind Spd", "Min Wind Spd", "Inst Soil Temp", "Avg Soil Temp", "Max Soil Temp", "Min Soil Temp",
         "Inst Soil Moist", "Avg Soil Moist", "Max Soil Moist", "Min Soil Moist",
         "Precipitation"
     ]
@@ -167,7 +232,6 @@ def process_weather_files():
         with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
             full_content = f.read().replace('\n', '').replace('\r', '')
             
-            # Keep empty fields between consecutive commas
             parts = [p.strip() for p in full_content.split(',')]
             
             if len(parts) < 4:
@@ -175,26 +239,33 @@ def process_weather_files():
             
             local = parts[0]
             freq = parts[1]
-            data_utc = parts[2]
-            hora_utc = parts[3]
+            data_original = parts[2]
+            hora_original = parts[3]
             
-            utc_combined = f"{data_utc} {hora_utc}"
+            # The date and time read from the TXT are UTC-3
+            utc3_combined = f"{data_original} {hora_original}"
             
             try:
-                dt_utc = pd.to_datetime(utc_combined, errors='coerce')
-                if pd.notnull(dt_utc):
-                    dt_utc_3 = dt_utc - pd.Timedelta(hours=3)
-                    utc3_combined = dt_utc_3.strftime('%d/%m/%Y %H:%M:%S')
-                    utc_combined = dt_utc.strftime('%d/%m/%Y %H:%M:%S')
+                dt_utc_3 = pd.to_datetime(utc3_combined, errors='coerce')
+                if pd.notnull(dt_utc_3):
+                    # Adds 3 hours to calculate UTC
+                    dt_utc = dt_utc_3 + pd.Timedelta(hours=3)
+                    
+                    utc_combined_str = dt_utc.strftime('%d/%m/%Y %H:%M:%S')
+                    utc3_combined_str = dt_utc_3.strftime('%d/%m/%Y %H:%M:%S')
                 else:
-                    utc3_combined = ""
+                    utc_combined_str = ""
+                    utc3_combined_str = ""
             except Exception:
-                utc3_combined = ""
+                utc_combined_str = ""
+                utc3_combined_str = ""
             
             remaining_data = parts[4:]
-            processed_line = [local, freq, utc_combined, utc3_combined] + remaining_data
             
-            # Replace "////" flags or empty values with None
+            # Column order: local, freq, UTC, UTC-3, ...
+            processed_line = [local, freq, utc_combined_str, utc3_combined_str] + remaining_data
+            
+            # Replaces "////" or empty strings with None
             processed_line = [
                 None if (str(item).startswith('//') or item == "") else item 
                 for item in processed_line
@@ -234,6 +305,5 @@ def process_weather_files():
 
     # Audit the output Excel spreadsheet
     audit_generated_spreadsheet(save_path, final_columns)
-
 if __name__ == "__main__":
     process_weather_files()
