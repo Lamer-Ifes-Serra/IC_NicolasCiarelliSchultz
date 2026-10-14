@@ -97,8 +97,8 @@ def audit_generated_spreadsheet(excel_path, expected_columns, tolerance_seconds=
         print("✅ No column is 100% empty.")
 
     # C. Gap Analysis with +/- 10s Tolerance Window
-    if "UTC-3" in df.columns:
-        dt_raw = pd.to_datetime(df['UTC-3'], format='%d/%m/%Y %H:%M:%S', errors='coerce').dropna().sort_values()
+    if "UTC" in df.columns:
+        dt_raw = pd.to_datetime(df['UTC'], format='%d/%m/%Y %H:%M:%S', errors='coerce').dropna().sort_values()
 
         if len(dt_raw) == 0:
             print("❌ No valid date records found to audit time intervals.")
@@ -190,7 +190,7 @@ def audit_generated_spreadsheet(excel_path, expected_columns, tolerance_seconds=
             print(f"✅ Perfect coverage! No 15-minute gaps found (all readings within +/- {tolerance_seconds}s of nominal time).")
 
     else:
-        print("❌ Column 'UTC-3' not found for time auditing.")
+        print("❌ Column 'UTC' not found for time auditing.")
 
     print("-----------------------------------------------------\n")
 
