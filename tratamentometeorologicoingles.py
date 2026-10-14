@@ -237,19 +237,19 @@ def process_weather_files():
             if len(parts) < 4:
                 continue
             
-            local = parts[0]
+            place = parts[0]
             freq = parts[1]
-            data_original = parts[2]
-            hora_original = parts[3]
+            original_date = parts[2]
+            original_time = parts[3]
             
-            # The date and time read from the TXT are UTC-3
-            utc3_combined = f"{data_original} {hora_original}"
+            # The date and time read from the TXT are now treated as UTC
+            utc_combined = f"{original_date} {original_time}"
             
             try:
-                dt_utc_3 = pd.to_datetime(utc3_combined, errors='coerce')
-                if pd.notnull(dt_utc_3):
-                    # Adds 3 hours to calculate UTC
-                    dt_utc = dt_utc_3 + pd.Timedelta(hours=3)
+                dt_utc = pd.to_datetime(utc_combined, errors='coerce')
+                if pd.notnull(dt_utc):
+                    # Subtracts 3 hours to calculate UTC-3
+                    dt_utc_3 = dt_utc - pd.Timedelta(hours=3)
                     
                     utc_combined_str = dt_utc.strftime('%d/%m/%Y %H:%M:%S')
                     utc3_combined_str = dt_utc_3.strftime('%d/%m/%Y %H:%M:%S')
@@ -263,7 +263,7 @@ def process_weather_files():
             remaining_data = parts[4:]
             
             # Column order: local, freq, UTC, UTC-3, ...
-            processed_line = [local, freq, utc_combined_str, utc3_combined_str] + remaining_data
+            processed_line = [place, freq, utc_combined_str, utc3_combined_str] + remaining_data
             
             # Replaces "////" or empty strings with None
             processed_line = [
