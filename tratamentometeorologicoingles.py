@@ -830,36 +830,33 @@ def generate_pdf_report(
     )
 
     metadata = [
-        [
-            "Report generated",
-            datetime.now().strftime(
-                "%d/%m/%Y %H:%M:%S"
-            )
-        ],
-        [
-            "Input folder",
-            Paragraph(
-                pdf_safe(input_folder),
-                styles["SmallText"]
-            )
-        ],
-        [
-            "Output folder",
-            Paragraph(
-                pdf_safe(output_folder),
-                styles["SmallText"]
-            )
-        ],
-        [
-            "Expected sampling interval",
-            f"{EXPECTED_FREQUENCY_MINUTES} minutes"
-        ],
-        [
-            "Timestamp tolerance",
-            f"+/- {tolerance_seconds} seconds"
-        ],
-    ]
-
+    [
+        "Report generated",
+        datetime.now().strftime(
+            "%d/%m/%Y %H:%M:%S"
+        )
+    ],
+    [
+        "Expected period start",
+        audit["start_expected"].strftime(
+            "%d/%m/%Y %H:%M:%S"
+        ) if audit["start_expected"] else "N/A"
+    ],
+    [
+        "Expected period end",
+        audit["end_expected"].strftime(
+            "%d/%m/%Y %H:%M:%S"
+        ) if audit["end_expected"] else "N/A"
+    ],
+    [
+        "Expected sampling interval",
+        f"{EXPECTED_FREQUENCY_MINUTES} minutes"
+    ],
+    [
+        "Timestamp tolerance",
+        f"+/- {tolerance_seconds} seconds"
+    ],
+]
     metadata_table = Table(
         metadata,
         colWidths=[5.0 * cm, 11.0 * cm]
