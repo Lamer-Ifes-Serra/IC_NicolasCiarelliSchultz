@@ -21,23 +21,41 @@ Each execution should process only one month. The temporal audit determines the 
 Files from different months should not be mixed in the same input directory.
 
 3 - MAIN FEATURES
+
 Input and output folder selection using Tkinter dialogs.
+
 Processing of all .txt files located directly in the selected input folder.
+
 Verification of the expected 59 commas per TXT file.
+
 Detection of sensor failure flags beginning with "//".
+
 Conversion of failure flags and empty fields to null values.
+
 Interpretation of the original date and time as UTC.
+
 Automatic calculation of UTC-3 by subtracting three hours.
+
 Conversion of meteorological measurements to numeric values.
+
 Standardization of the output column structure.
+
 Automatic Excel column width adjustment.
+
 Validation of missing, unexpected, and completely empty columns.
+
 Validation of UTC timestamps.
+
 Analysis of expected 15-minute sampling points.
+
 Timestamp tolerance of +/- 10 seconds.
+
 Detection of missing timestamps and temporal gaps.
+
 Detection of records outside the timestamp tolerance.
+
 Identification of possible temporal duplicates.
+
 Automatic PDF validation report generation.
 
 4 - REQUIREMENTS
@@ -46,7 +64,11 @@ Python 3.8 or later is recommended.
 
 Required packages:
 
-pandas openpyxl reportlab
+pandas
+
+openpyxl
+
+reportlab
 
 Install them using:
 
@@ -72,7 +94,15 @@ Expected number of commas:
 
 Basic field structure:
 
-[0] Place / Station Identifier [1] Sampling Frequency [2] UTC Date [3] UTC Time [4 onwards] Meteorological measurements
+[0] Place / Station Identifier
+
+[1] Sampling Frequency
+
+[2] UTC Date
+
+[3] UTC Time
+
+[4 onwards] Meteorological measurements
 
 The UTC date and time are combined into a single timestamp. A second timestamp, UTC-3, is generated automatically.
 
@@ -84,7 +114,13 @@ Meteorological measurement columns are converted to numeric values. Values that 
 
 The following columns are not converted to numeric values:
 
-Place freq UTC UTC-3
+Place
+
+freq
+
+UTC
+
+UTC-3
 
 If a processed record contains fewer fields than required, the missing fields are filled with null values.
 
@@ -106,15 +142,24 @@ The default timestamp tolerance is:
 
 The expected sequence covers the complete reference month, from the first day at 00:00:00 to the last day at 23:45:00.
 
+The expected period start and end dates are included in the PDF report metadata and are automatically determined from the month associated with the earliest valid UTC timestamp found in the dataset.
+
 The audit evaluates:
 
 Valid and invalid UTC timestamps.
+
 Expected sampling points.
+
 Covered sampling points.
+
 Missing sampling points.
+
 Missing-data percentage.
+
 Consecutive temporal gaps.
+
 Records outside the tolerance window.
+
 Possible temporal duplicates.
 
 A possible temporal duplicate occurs when more than one reading falls within the tolerance window of the same expected 15-minute timestamp.
@@ -129,7 +174,25 @@ Contains the consolidated meteorological data in the "Meteorological Data" works
 
 METEOROLOGICAL_PROCESSING_REPORT.pdf
 
-Contains the structural and temporal validation results, including TXT structure verification, sensor failure flags, spreadsheet validation, temporal coverage, missing-data gaps, records outside tolerance, and possible duplicates.
+Contains the structural and temporal validation results, including:
+
+• Report generation date;
+
+• Expected period start and end dates;
+
+• TXT structure verification;
+
+• Sensor failure flag detection;
+
+• Spreadsheet validation;
+
+• Temporal coverage analysis;
+
+• Missing-data gap analysis;
+
+• Records outside tolerance;
+
+• Possible temporal duplicates.
 
 9 - VALIDATION LIMITATIONS
 
@@ -138,9 +201,13 @@ The script performs structural and temporal validation only.
 It does not verify:
 
 Physical plausibility of meteorological measurements.
+
 Sensor calibration.
+
 Instrument accuracy.
+
 Measurement uncertainty.
+
 Scientific consistency between meteorological variables.
 
 The original TXT timestamps are assumed to represent UTC.
@@ -149,20 +216,22 @@ Possible duplicates and records outside tolerance are reported for review but ar
 
 10 - EXECUTION
 
-11 - Place the .txt files for a single month in the same input folder.
+1 - Place the .txt files for a single month in the same input folder.
 
-12 - Run:
+2 - Run:
 
 python script_name.py
 
-3.Select the input folder.
+3 - Select the input folder.
 
-4.Select the output folder.
+4 - Select the output folder.
 
-5.Monitor the validation information displayed in the console.
+5 - Monitor the validation information displayed in the console.
 
-6.After processing, check the generated files:
+6 - After processing, check the generated files:
 
-METEOROLOGICAL_PROCESSED.xlsx METEOROLOGICAL_PROCESSING_REPORT.pdf
+METEOROLOGICAL_PROCESSED.xlsx
+
+METEOROLOGICAL_PROCESSING_REPORT.pdf
 
 The Excel file contains the processed dataset, while the PDF contains the corresponding automated validation report.
