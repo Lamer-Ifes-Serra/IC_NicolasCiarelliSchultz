@@ -1830,7 +1830,7 @@ def process_weather_files():
         "Max Solar Rad LPNET14",
         "Min Solar Rad LPNET14",
         "Inst Refl Solar Rad",
-        "Radiação solar refletida med",
+        "Avg Refl Solar Rad",
         "Avg Refl Solar Rad",
         "Min Refl Solar Rad",
         "Inst IR Rad",

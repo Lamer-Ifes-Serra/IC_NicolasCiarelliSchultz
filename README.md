@@ -18,7 +18,7 @@ Data_2026/01_January/
 
 Each execution should process only one month. The temporal audit determines the expected month from the earliest valid UTC timestamp found in the processed data.
 
-Files from different months should not be mixed in the same input directory.
+Files from different months must not be mixed in the same input directory. This is an operational requirement and is not enforced by an automatic blocking validation. If files from different months are processed together, the script will still use the month associated with the earliest valid UTC timestamp as the reference month, and records belonging to other months may be reported as outside the expected temporal tolerance.
 
 3 - MAIN FEATURES
 
@@ -26,7 +26,7 @@ Input and output folder selection using Tkinter dialogs.
 
 Processing of all .txt files located directly in the selected input folder.
 
-Verification of the expected 59 commas per TXT file.
+Verification of the expected 59 commas per TXT file. Each TXT file is expected to represent a single meteorological record, and the comma-count verification is performed on the complete content of each file.
 
 Detection of sensor failure flags beginning with "//".
 
@@ -34,7 +34,7 @@ Conversion of failure flags and empty fields to null values.
 
 Interpretation of the original date and time as UTC.
 
-Automatic calculation of UTC-3 by subtracting three hours.
+Automatic calculation of UTC-3 by subtracting three hours. This calculation uses a fixed three-hour offset and does not apply historical time-zone or daylight-saving-time rules.
 
 Conversion of meteorological measurements to numeric values.
 
@@ -84,6 +84,8 @@ EMA_SER_01_15mYYYYMMDD_HHMM.txt
 
 The script does not enforce this filename pattern. All .txt files directly inside the selected input folder are processed.
 
+Each .txt file must contain a single meteorological record. The script treats the complete content of each file as one record during structural processing and comma-count verification.
+
 Expected delimiter:
 
 Comma (,)
@@ -104,7 +106,7 @@ Basic field structure:
 
 [4 onwards] Meteorological measurements
 
-The UTC date and time are combined into a single timestamp. A second timestamp, UTC-3, is generated automatically.
+The UTC date and time are combined into a single timestamp. A second timestamp, UTC-3, is generated automatically by applying a fixed offset of three hours to the UTC timestamp. This operation does not account for historical daylight-saving-time or other time-zone rule changes.
 
 6 - DATA PROCESSING
 
@@ -143,6 +145,8 @@ The default timestamp tolerance is:
 The expected sequence covers the complete reference month, from the first day at 00:00:00 to the last day at 23:45:00.
 
 The expected period start and end dates are included in the PDF report metadata and are automatically determined from the month associated with the earliest valid UTC timestamp found in the dataset.
+
+The reference month determined by the temporal audit does not prevent records from other months from being processed. Therefore, input files must be organized so that each execution contains data from only one reference month.
 
 The audit evaluates:
 
@@ -210,13 +214,15 @@ Measurement uncertainty.
 
 Scientific consistency between meteorological variables.
 
-The original TXT timestamps are assumed to represent UTC.
+The original TXT timestamps are assumed to represent UTC. The UTC-3 timestamp is obtained using a fixed three-hour offset and does not account for historical daylight-saving-time or other time-zone rule changes.
+
+The script does not automatically reject or stop processing when files from different reference months are present. Input data organization by month is therefore the responsibility of the user.
 
 Possible duplicates and records outside tolerance are reported for review but are not automatically removed from the dataset.
 
 10 - EXECUTION
 
-1 - Place the .txt files for a single month in the same input folder.
+1 - Place the .txt files for a single month in the same input folder. Each .txt file must represent a single meteorological record. Do not mix files from different reference months in the same processing batch.
 
 2 - Run:
 
