@@ -207,6 +207,19 @@ from reportlab.platypus import (
 #
 # ============================================================
 
+
+# ============================================================
+# CONFIGURATION
+# ============================================================
+
+EXPECTED_COMMA_COUNT = 59
+DEFAULT_TOLERANCE_SECONDS = 10
+EXPECTED_FREQUENCY_MINUTES = 15
+
+EXCEL_FILENAME = "METEOROLOGICAL_PROCESSED.xlsx"
+PDF_FILENAME = "METEOROLOGICAL_PROCESSING_REPORT.pdf"
+
+
 # ============================================================
 # FOLDER SELECTION
 # ============================================================
