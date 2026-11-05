@@ -22,18 +22,190 @@ from reportlab.platypus import (
     KeepTogether,
 )
 
-
 # ============================================================
-# CONFIGURATION
+# CODE SUMMARY
 # ============================================================
-
-EXPECTED_COMMA_COUNT = 59
-DEFAULT_TOLERANCE_SECONDS = 10
-EXPECTED_FREQUENCY_MINUTES = 15
-
-EXCEL_FILENAME = "METEOROLOGICAL_PROCESSED.xlsx"
-PDF_FILENAME = "METEOROLOGICAL_PROCESSING_REPORT.pdf"
-
+#
+# 1. CONFIGURATION
+#    Defines the fixed parameters used throughout the processing,
+#    including the expected comma count, timestamp tolerance,
+#    expected sampling frequency, and output filenames.
+#
+# 2. FOLDER SELECTION
+#    Opens the folder selection dialogs used to choose the directory
+#    containing the original TXT files and the directory where the
+#    generated files will be saved.
+#
+# 3. TXT COMMA COUNT VALIDATION
+#    Checks the number of commas in each TXT file and identifies
+#    files containing fewer or more fields than expected.
+#
+# 4. SENSOR ERROR FLAGS
+#    Searches the original TXT files for values beginning with "//",
+#    which indicate possible sensor failure flags.
+#
+# 5. AUXILIARY FUNCTION: DURATION
+#    Converts durations expressed in minutes into a readable format
+#    using days, hours, and minutes.
+#
+# 6. GENERATED SPREADSHEET AUDIT
+#    Audits the structure and temporal consistency of the generated
+#    Excel spreadsheet.
+#
+#    A. COLUMN VALIDATION
+#       Checks whether the spreadsheet columns match the expected
+#       names, number, and order.
+#
+#    B. COMPLETELY EMPTY COLUMNS
+#       Identifies spreadsheet columns containing no valid data.
+#
+#    C. UTC / TEMPORAL AUDIT
+#       Reads and validates the timestamps contained in the UTC
+#       column and separates valid and invalid timestamps.
+#
+#    D. EXPECTED MONTH RANGE
+#       Defines the complete expected monthly period based on the
+#       month identified in the processed data, using 15-minute
+#       intervals.
+#
+#    E. MATCH EXPECTED POINTS TO REAL READINGS
+#       Compares each expected 15-minute timestamp with the actual
+#       readings using the configured timestamp tolerance.
+#
+#    F. OUTSIDE-TOLERANCE RECORDS
+#       Identifies valid timestamped records that do not correspond
+#       to any expected point within the configured tolerance.
+#
+#    G. POSSIBLE TEMPORAL DUPLICATES
+#       Identifies additional readings that fall within the same
+#       expected timestamp tolerance window.
+#
+#    H. SUMMARY
+#       Displays the main results of the temporal audit, including
+#       expected points, covered points, missing records, and
+#       possible temporal anomalies.
+#
+#    I. GAP ANALYSIS
+#       Groups consecutive missing timestamps into gaps and
+#       calculates the number of missing records and the duration
+#       of each gap.
+#
+# 7. PDF AUXILIARY FUNCTIONS
+#    Provides supporting functions used during PDF generation,
+#    including page numbering, footer creation, and safe text
+#    formatting for ReportLab paragraphs.
+#
+# 8. PDF GENERATION
+#    Generates the technical PDF report containing the processing
+#    and validation results.
+#
+#    TITLE
+#       Creates the report title and general metadata, including
+#       generation date, expected period, sampling interval, and
+#       timestamp tolerance.
+#
+#    DETERMINE FINAL STATUS
+#       Evaluates the validation results and determines whether the
+#       report receives PASS or ATTENTION REQUIRED status.
+#
+#    1. PROCESSING SUMMARY
+#       Summarizes the number of TXT files examined, Excel rows,
+#       valid UTC timestamps, and invalid UTC timestamps.
+#
+#    2. TXT STRUCTURE
+#       Presents the results of the comma-count validation and lists
+#       files with an abnormal number of commas when applicable.
+#
+#    3. SENSOR FAILURE FLAGS
+#       Presents the sensor failure flags detected in the original
+#       TXT files, including file, column, and detected value.
+#
+#    4. SPREADSHEET VALIDATION
+#       Presents the results of the spreadsheet structure validation,
+#       including column mismatches, missing columns, unexpected
+#       columns, and completely empty columns.
+#
+#    5. TEMPORAL COVERAGE
+#       Summarizes the expected temporal range, expected and covered
+#       points, missing records, missing percentage, records outside
+#       tolerance, and possible temporal duplicates.
+#
+#    6. GAP ANALYSIS
+#       Lists groups of consecutive missing measurements and reports
+#       their first and last missing timestamps, number of missing
+#       records, and missing duration.
+#
+#    7. FINAL NOTES
+#       Describes the criteria used by the automated validation and
+#       clarifies the interpretation and limitations of the results.
+#
+#    BUILD PDF
+#       Builds and saves the final PDF validation report, including
+#       the footer and page numbers.
+#
+# 9. STANDARD PDF TABLE STYLE
+#    Defines the standard visual formatting applied to tables in the
+#    PDF report, including colors, fonts, borders, alternating row
+#    backgrounds, alignment, and spacing.
+#
+# 10. MAIN PROCESSING
+#     Coordinates the complete meteorological data processing
+#     workflow from TXT file selection to final output generation.
+#
+#     PRELIMINARY TXT VALIDATION
+#        Runs the comma-count validation and sensor failure flag
+#        detection before processing the meteorological data.
+#
+#     FINAL EXCEL COLUMNS
+#        Defines the names and order of the columns used in the
+#        final Excel spreadsheet.
+#
+#     READ AND PROCESS TXT FILES
+#        Reads each TXT file, separates its fields, extracts the
+#        identification and timestamp information, and prepares the
+#        meteorological measurements for consolidation.
+#
+#        UTC DATE/TIME
+#           Combines the original date and time, formats the UTC
+#           timestamp, and calculates the corresponding UTC-3 time.
+#
+#        REPLACE FAILURE FLAGS / BLANKS
+#           Replaces sensor failure flags and blank values with
+#           missing values before creating the spreadsheet.
+#
+#        NORMALIZE NUMBER OF COLUMNS
+#           Ensures that every processed row contains exactly the
+#           number of fields defined by the final Excel structure.
+#
+#     CHECK EXTRACTION RESULT
+#        Verifies whether any data were successfully extracted before
+#        continuing with spreadsheet generation.
+#
+#     CREATE DATAFRAME
+#        Creates the consolidated pandas DataFrame and converts the
+#        meteorological measurement columns to numeric values.
+#
+#     SAVE EXCEL
+#        Generates the final Excel spreadsheet and automatically
+#        adjusts the worksheet column widths.
+#
+#     AUDIT GENERATED EXCEL
+#        Runs the structural and temporal audit on the generated
+#        Excel spreadsheet.
+#
+#     GENERATE PDF REPORT
+#        Generates the final PDF validation report using the results
+#        collected during TXT validation and spreadsheet auditing.
+#
+#     FINAL OUTPUT
+#        Displays the locations of the generated Excel spreadsheet
+#        and PDF validation report.
+#
+# 11. EXECUTION
+#     Starts the complete processing workflow when the Python script
+#     is executed directly.
+#
+# ============================================================
 
 # ============================================================
 # FOLDER SELECTION
